@@ -1,0 +1,30 @@
+{
+  "name": "tapestry-pattern-generator",
+  "version": "2.0.0",
+  "description": "A lightweight, high-performance geometric pattern generator and animation engine for the web.",
+  "type": "module",
+  "main": "tapestry.js",
+  "exports": {
+    ".": "./tapestry.js"
+  },
+  "scripts": {
+    "test": "node test/engine.test.mjs",
+    "check": "node --check --input-type=module < app.js && node --check --input-type=module < tapestry.js && node --check --input-type=module < schema.js && node --check --input-type=module < utils.js",
+    "serve": "python3 -m http.server 8123"
+  },
+  "keywords": [
+    "canvas",
+    "svg",
+    "generative",
+    "pattern",
+    "animation",
+    "geometry",
+    "tapestry"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

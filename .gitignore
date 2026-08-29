@@ -1,0 +1,18 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode/
+
+# Local build artifacts
+dist/
+build/
+
+# Temporary files
+*.tmp
+*.log
+
+# Cloudflare Wrangler local state (contains account IDs)
+.wrangler/
+wrangler.toml

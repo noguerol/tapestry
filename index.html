@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Tapestry — Pattern Generator</title>
+<meta name="description" content="Tapestry — a lightweight, high-performance geometric pattern generator and animation engine for the web. Generate, animate, and export patterns as SVG, PNG, or self-contained HTML.">
+<meta name="theme-color" content="#1a1a18">
+<meta property="og:title" content="Tapestry — Pattern Generator">
+<meta property="og:description" content="Generate, animate, and export geometric patterns. SVG, PNG, and self-contained HTML export.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Crect%20width='16'%20height='16'%20rx='3'%20fill='%23534AB7'/%3E%3Cpolygon%20points='8,3%2013,8%208,13%203,8'%20fill='%23f2f0ea'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* 
+ * CSS RESET & THEME VARIABLES 
+ * --------------------------------------------------------------------------
+ * We keep things minimal and brutalist. Purple is our spirit animal.
+ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#1a1a18;--tb:#f2f0ea;--tb2:#e8e5de;--border:rgba(0,0,0,0.13);
+  --txt:#1a1a18;--txt2:#5a5850;--txt3:#999080;
+  --accent:#534AB7;--accent-bg:#EEEDFE;--w-tb:312px;--stripe-h:36px;
+  --anim-green:#1D9E75;
+}
+html,body{height:100%;overflow:hidden;}
+body{display:flex;flex-direction:column;background:var(--bg);font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--txt);}
+
+/* UI STRIPE (The top bar) */
+#app-stripe{height:var(--stripe-h);min-height:var(--stripe-h);background:var(--tb);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:center;padding:0 18px;flex-shrink:0;position:relative;gap:12px;}
+#app-header{font-size:12px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;color:var(--txt);}
+#stripe-title-area{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;}
+#title-display{display:flex;align-items:center;gap:6px;cursor:pointer;min-width:0;}
+#title-text{font-size:12px;font-weight:500;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:300px;}
+#title-text.empty{color:var(--txt3);font-weight:400;opacity:0.7;}
+#title-edit-wrap{display:none;align-items:center;gap:5px;}
+#title-edit-wrap input{font-size:12px;font-weight:500;border:1px solid var(--accent);border-radius:3px;background:var(--tb2);color:var(--txt);outline:none;padding:2px 7px;height:24px;width:240px;}
+.title-icon-btn{background:none;border:none;cursor:pointer;padding:4px;border-radius:3px;color:var(--txt3);display:flex;align-items:center;justify-content:center;transition:all 0.1s;}
+.title-icon-btn:hover{color:var(--accent);background:var(--accent-bg);}
+.title-icon-btn.ai-btn svg{width:14px;height:14px;fill:currentColor;}
+
+#anim-indicator{position:absolute;right:46px;font-size:10px;color:var(--anim-green);letter-spacing:0.06em;display:none;}
+#anim-indicator.on{display:inline;}
+#hamburger{display:none;position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;padding:4px;flex-direction:column;gap:4px;align-items:center;justify-content:center;}
+#hamburger span{display:block;width:18px;height:2px;background:var(--txt2);border-radius:1px;transition:all 0.2s;}
+
+/* MAIN LAYOUT (Canvas vs Toolbar) */
+#main-row{flex:1;display:flex;min-height:0;}
+#canvas-wrap{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:40px;position:relative;background:#808080;}
+#canvas-container{position:relative;display:flex;align-items:center;justify-content:center;border:1px solid rgba(0,0,0,0.4);box-shadow:0 0 0 1px rgba(0,0,0,0.05);}
+#canvas-container canvas{display:block;max-width:100%;max-height:100%;}
+.canvas-label{position:absolute;font-size:9px;color:#000;white-space:nowrap;pointer-events:none;letter-spacing:0.02em;background:rgba(255,255,255,0.15);padding:0 4px;}
+#label-native{bottom:-16px;left:0;}
+#label-output{bottom:-28px;left:0;}
+
+/* TOOLBAR */
+#toolbar{width:var(--w-tb);min-width:var(--w-tb);background:var(--tb);border-left:1px solid var(--border);display:flex;flex-direction:column;height:100%;overflow:hidden;}
+#tb-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:4px;}
+#tb-scroll::-webkit-scrollbar{width:3px;}
+#tb-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+/* UI COMPONENTS: CHIPS, SLIDERS, COLOR PICKERS */
+.tb-sec{padding:10px 14px;border-bottom:1px solid var(--border);}
+.tb-sec-label{font-size:10px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;color:var(--txt3);margin-bottom:7px;}
+.chip-row{display:flex;flex-wrap:wrap;gap:4px;}
+.chip{font-size:11px;padding:3px 8px;border-radius:3px;border:1px solid var(--border);background:var(--tb2);color:var(--txt2);cursor:pointer;user-select:none;transition:all 0.1s;}
+.chip:hover{border-color:var(--accent);color:var(--accent);}
+.chip.active{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);font-weight:500;}
+#prim-chips{flex-wrap:nowrap !important;gap:6px !important;justify-content:center !important;}
+#prim-chips .chip{padding:10px 2px !important;border-radius:4px !important;flex:1 1 0 !important;text-align:center !important;min-width:0 !important;overflow:hidden !important;display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;line-height:1 !important;white-space:normal !important;}
+
+.param-row{display:flex;align-items:center;gap:4px;margin-bottom:6px;width:100%;}
+.param-row:last-child{margin-bottom:0;}
+.pl{font-size:11px;color:var(--txt2);flex:0 0 66px;white-space:nowrap;}
+.pv{font-size:11px;color:var(--txt3);font-variant-numeric:tabular-nums;flex:0 0 32px;text-align:right;white-space:nowrap;}
+.param-row input[type=number]{width:44px;flex:0 0 44px;font-size:11px;padding:2px 4px;border:1px solid var(--border);border-radius:3px;background:var(--tb);color:var(--txt);}
+.param-row select{flex:1;min-width:0;font-size:11px;padding:3px 4px;border:1px solid var(--border);border-radius:3px;background:var(--tb);color:var(--txt);}
+.color-row{display:flex;align-items:center;gap:4px;margin-bottom:6px;width:100%;}
+.cl{font-size:11px;color:var(--txt2);flex:0 0 66px;white-space:nowrap;}
+.cc{display:flex;align-items:center;gap:4px;flex:1;min-width:0;}
+.cc input[type=color]{width:24px;height:22px;flex:0 0 24px;border:1px solid var(--border);border-radius:3px;cursor:pointer;padding:1px 2px;background:var(--tb);}
+.av{font-size:11px;color:var(--txt3);flex:0 0 28px;text-align:right;white-space:nowrap;}
+.none-btn{font-size:10px;padding:2px 5px;border-radius:3px;border:1px solid var(--border);background:var(--tb2);color:var(--txt3);cursor:pointer;flex:0 0 auto;white-space:nowrap;transition:all 0.1s;}
+.none-btn.active{border-color:#D85A30;color:#D85A30;background:#FAECE7;}
+.incr-toggle-row{display:flex;align-items:center;gap:7px;margin-bottom:7px;padding-bottom:7px;border-bottom:1px dashed var(--border);}
+.incr-toggle-row label{font-size:11px;color:var(--txt2);flex:1;cursor:pointer;}
+.incr-toggle-row input[type=checkbox]{accent-color:var(--accent);width:13px;height:13px;cursor:pointer;}
+.incr-label{font-size:10px;color:var(--txt3);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:5px;}
+.toggle-row{display:flex;align-items:center;gap:7px;margin-bottom:6px;}
+.toggle-row label{font-size:11px;color:var(--txt2);flex:1;cursor:pointer;}
+.toggle-row input[type=checkbox]{accent-color:var(--accent);width:13px;height:13px;cursor:pointer;}
+.mode-params{display:none;}
+.mode-params.visible{display:block;}
+
+/* THE SPICY RANGE SLIDERS (Custom UI) */
+.range-wrap{flex:1;min-width:0;position:relative;height:18px;display:flex;align-items:center;}
+.range-wrap .track-bg{position:absolute;left:0;right:0;height:3px;background:var(--tb2);border-radius:2px;pointer-events:none;}
+.range-wrap .track-active{position:absolute;height:3px;border-radius:2px;pointer-events:none;background:var(--accent);opacity:0.25;}
+.range-wrap.anim-active .track-active{background:var(--anim-green);opacity:0.6;}
+.range-wrap input[type=range]{position:absolute;left:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;pointer-events:none;}
+.range-wrap input[type=range].main-sl{pointer-events:auto;z-index:3;}
+.range-wrap .thumb{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--tb);border:1.5px solid rgba(0,0,0,0.3);top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:4;}
+.range-wrap .thumb.main-thumb{background:var(--accent);border-color:var(--accent);z-index:5;width:11px;height:11px;}
+.range-wrap .thumb.range-min-thumb,.range-wrap .thumb.range-max-thumb{cursor:ew-resize;pointer-events:auto;z-index:6;width:8px;height:8px;border-radius:2px;display:none;}
+.range-wrap .thumb.range-min-thumb{background:#fff;border-color:var(--anim-green);}
+.range-wrap .thumb.range-max-thumb{background:#fff;border-color:var(--anim-green);}
+.range-wrap.anim-active .thumb.range-min-thumb,.range-wrap.anim-active .thumb.range-max-thumb{display:block;}
+.anim-btn{flex:0 0 16px;width:16px;height:16px;border:none;background:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;border-radius:2px;transition:all 0.1s;opacity:0.28;color:var(--txt2);}
+.anim-btn:hover{opacity:0.8;}
+.anim-btn.loop,.anim-btn.bounce,.anim-btn.random{opacity:1;color:var(--anim-green);}
+.anim-btn svg{width:12px;height:12px;}
+
+/* HISTORY LOG */
+.hist-entry{font-size:11px;color:var(--txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.6;}
+.hist-entry.current{color:var(--txt2);font-weight:500;}
+.hist-btn:disabled{opacity:0.35 !important;cursor:default !important;}
+
+/* BOTTOM FIXED PANEL (Shadowy goodness) */
+#bottom-bar-wrap{flex-shrink:0;background:var(--tb);border-top:1px solid var(--border);position:relative;z-index:10;box-shadow:0 -10px 25px rgba(0,0,0,0.08);}
+#bottom-bar{padding:8px 14px;border-bottom:1px solid var(--border);}
+#bottom-bar-main{padding:8px 14px;}
+.bar-sec{margin-bottom:7px;}
+.bar-sec:last-child{margin-bottom:0;}
+.bar-2col{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;}
+.bar-2col:last-child{margin-bottom:0;}
+.bar-row{display:flex;gap:6px;margin-bottom:6px;}
+.bar-row:last-child{margin-bottom:0;}
+.bar-label{font-size:10px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--txt3);margin-bottom:5px;}
+.bar-col-label{font-size:10px;font-weight:400;color:var(--txt3);margin-bottom:3px;}
+.bar-btn{flex:1;font-size:11px;font-weight:500;padding:6px 0;border-radius:3px;border:1px solid var(--border);background:var(--tb2);color:var(--txt2);cursor:pointer;letter-spacing:0.04em;transition:all 0.1s;text-align:center;}
+.bar-btn:hover{border-color:var(--accent);color:var(--accent);}
+.bar-btn.danger:hover{border-color:#D85A30;color:#D85A30;}
+.bar-btn .btn-icon{font-size:11px;margin-right:3px;opacity:0.7;}
+.bar-sel{width:100%;font-size:11px;padding:5px 6px;border-radius:3px;border:1px solid var(--border);background:var(--tb2);color:var(--txt2);cursor:pointer;}
+
+/* MODALS & OVERLAYS */
+.overlay{display:none;position:fixed;inset:0;background:rgba(20,20,18,0.55);z-index:9999;align-items:center;justify-content:center;}
+.overlay.open{display:flex;}
+.modal-box{background:var(--tb);border:1px solid var(--border);border-radius:6px;padding:22px;width:340px;max-height:80vh;overflow-y:auto;}
+.modal-box::-webkit-scrollbar{width:3px;}
+.modal-box::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.modal-box h2{font-size:13px;font-weight:600;color:var(--txt);margin-bottom:12px;}
+.modal-box p{font-size:12px;color:var(--txt2);line-height:1.55;margin-bottom:16px;}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;}
+.modal-btn{font-size:11px;font-weight:500;padding:6px 14px;border-radius:3px;border:1px solid var(--border);background:var(--tb2);color:var(--txt2);cursor:pointer;transition:all 0.1s;}
+.modal-btn:hover{border-color:var(--accent);color:var(--accent);}
+.modal-btn.confirm{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);}
+.modal-btn.confirm:hover{background:var(--accent);color:#fff;}
+.help-list{list-style:none;display:flex;flex-direction:column;gap:8px;}
+.help-list li{font-size:11px;color:var(--txt2);line-height:1.6;padding-left:12px;position:relative;}
+.help-list li::before{content:'·';position:absolute;left:0;color:var(--txt3);}
+.help-list li strong{color:var(--txt);font-weight:500;}
+.help-list li em{font-style:normal;color:var(--accent);}
+.help-list li code{font-size:10px;font-family:monospace;background:var(--tb2);padding:1px 4px;border-radius:2px;color:var(--txt2);}
+.help-close{margin-top:16px;font-size:11px;font-weight:500;color:var(--txt3);cursor:pointer;border:none;background:none;display:block;text-align:right;width:100%;}
+
+/* MOBILE RESPONSIVE JUICE */
+@media(max-width:700px){
+  #hamburger{display:flex;}
+  #main-row{position:relative;}
+  #toolbar{position:absolute;top:0;right:0;height:100%;transform:translateX(100%);transition:transform 0.25s ease;z-index:50;box-shadow:-4px 0 16px rgba(0,0,0,0.18);}
+  #toolbar.open{transform:translateX(0);}
+  #canvas-wrap{width:100%;}
+}
+
+#file-input{display:none;}
+</style>
+</head>
+<body>
+
+<div id="app-stripe">
+  <span id="app-header">TAPESTRY</span>
+  <div id="stripe-title-area">
+    <div id="title-display">
+      <span id="title-text" class="empty">Untitled pattern</span>
+    </div>
+    <div id="title-edit-wrap">
+      <input type="text" id="project-title" placeholder="Name your pattern…" maxlength="60" spellcheck="false">
+    </div>
+    <button class="title-icon-btn ai-btn" id="btn-ai-title" title="Generate title">
+      <svg viewBox="0 0 16 16"><path d="M8 1l1.2 3.8L13 6l-3.8 1.2L8 11l-1.2-3.8L3 6l3.8-1.2z"/><path d="M13 10l.6 1.9L15.5 12.5l-1.9.6L13 15l-.6-1.9L10.5 12.5l1.9-.6z" opacity="0.65"/></svg>
+    </button>
+  </div>
+  <span id="anim-indicator">● animating</span>
+  <button id="hamburger" aria-label="Toggle toolbar">
+    <span></span><span></span><span></span>
+  </button>
+</div>
+
+<div id="main-row">
+  <div id="canvas-wrap">
+    <div id="canvas-container">
+      <canvas id="c"></canvas>
+      <div class="canvas-label" id="label-native">Native resolution: 800x800</div>
+      <div class="canvas-label" id="label-output">Output resolution: 800x800px</div>
+    </div>
+  </div>
+  <div id="toolbar">
+    <div id="tb-scroll">
+      <!-- Knobs and dials go here -->
+      <div class="tb-sec">
+        <div class="tb-sec-label">Primitive</div>
+        <div class="chip-row" id="prim-chips" style="margin-bottom:8px;">
+          <div class="chip active" data-prim="circle" style="display:flex;flex-direction:column;align-items:center;padding:18px 12px;line-height:1;"><span style="font-size:28px;display:block;margin-bottom:10px;">○</span><span style="font-size:12px;display:block;">circle</span></div>
+          <div class="chip" data-prim="line" style="display:flex;flex-direction:column;align-items:center;padding:18px 12px;line-height:1;"><span style="font-size:28px;display:block;margin-bottom:10px;">—</span><span style="font-size:12px;display:block;">line</span></div>
+          <div class="chip" data-prim="poly" style="display:flex;flex-direction:column;align-items:center;padding:18px 12px;line-height:1;"><span style="font-size:28px;display:block;margin-bottom:10px;">⬡</span><span style="font-size:12px;display:block;">poly N</span></div>
+          <div class="chip" data-prim="wave" style="display:flex;flex-direction:column;align-items:center;padding:18px 12px;line-height:1;"><span style="font-size:28px;display:block;margin-bottom:10px;">∿</span><span style="font-size:12px;display:block;">wave</span></div>
+        </div>
+        <div id="sides-wrap" style="display:none;">
+          <div class="param-row"><span class="pl">Sides</span><div class="range-wrap" id="rw-sides-slider"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="sides-slider" min="3" max="16" value="6" step="1"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="sides-val">6</span><button class="anim-btn" data-slider="sides-slider"></button></div>
+        </div>
+        <div id="wave-wrap" style="display:none;">
+          <div class="param-row"><span class="pl">Frequency</span><div class="range-wrap" id="rw-wave-freq"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="wave-freq" min="0.5" max="10" value="2" step="0.5"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="wave-freq-val">2</span><button class="anim-btn" data-slider="wave-freq"></button></div>
+          <div class="param-row"><span class="pl">Amplitude</span><div class="range-wrap" id="rw-wave-amp"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="wave-amp" min="1" max="100" value="20"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="wave-amp-val">20</span><button class="anim-btn" data-slider="wave-amp"></button></div>
+        </div>
+      </div>
+
+      <div class="tb-sec">
+        <div class="tb-sec-label">Shape</div>
+        <div class="param-row"><span class="pl">Size</span><div class="range-wrap" id="rw-size-slider"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="size-slider" min="2" max="600" value="87"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="size-val">87</span><button class="anim-btn" data-slider="size-slider"></button></div>
+        <div class="param-row"><span class="pl">Rotation</span><div class="range-wrap" id="rw-rot-slider"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="rot-slider" min="0" max="360" value="2"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="rot-val">2°</span><button class="anim-btn" data-slider="rot-slider"></button></div>
+        <div class="param-row"><span class="pl">Opacity</span><div class="range-wrap" id="rw-opacity-slider"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="opacity-slider" min="0" max="100" value="100"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="opacity-val">100%</span><button class="anim-btn" data-slider="opacity-slider"></button></div>
+        <div class="param-row"><span class="pl">Distortion</span><div class="range-wrap" id="rw-distortion-slider"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="distortion-slider" min="-100" max="100" value="0"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="distortion-val">0</span><button class="anim-btn" data-slider="distortion-slider"></button></div>
+        <div class="incr-toggle-row" style="margin-top:8px;">
+          <input type="checkbox" id="incr-toggle"><label for="incr-toggle">Incremental changes</label>
+        </div>
+        <div id="incr-params" style="display:none;">
+          <div class="incr-label">Per iteration delta</div>
+          <div class="param-row"><span class="pl">Δ Size</span><div class="range-wrap" id="rw-incr-size"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="incr-size" min="-100" max="100" value="0"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="incr-size-val">0</span><button class="anim-btn" data-slider="incr-size"></button></div>
+          <div class="param-row"><span class="pl">Δ Rotation</span><div class="range-wrap" id="rw-incr-rot"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="incr-rot" min="-90" max="90" value="0"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="incr-rot-val">0°</span><button class="anim-btn" data-slider="incr-rot"></button></div>
+          <div class="param-row"><span class="pl">Δ Opacity</span><div class="range-wrap" id="rw-incr-opacity"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="incr-opacity" min="-50" max="50" value="0"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="incr-opacity-val">0%</span><button class="anim-btn" data-slider="incr-opacity"></button></div>
+        </div>
+      </div>
+
+      <div class="tb-sec">
+        <div class="tb-sec-label">Shape fill</div>
+        <div class="chip-row" id="fill-type-chips" style="margin-bottom:8px;">
+          <div class="chip active" data-fill="solid">Solid</div><div class="chip" data-fill="linear">Linear</div><div class="chip" data-fill="radial">Radial</div><div class="chip" data-fill="dots">Dots</div><div class="chip" data-fill="lines">Lines</div>
+        </div>
+        <div class="color-row"><span class="cl">Color 1</span><div class="cc"><button class="none-btn" id="fill1-none-btn">none</button><input type="color" id="fill-color1" value="#534AB7"><div class="range-wrap" id="rw-fill-alpha1"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="fill-alpha1" min="0" max="100" value="100"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="av" id="fill-alpha1-val">100%</span></div><button class="anim-btn" data-slider="fill-alpha1"></button></div>
+        <div class="color-row" id="fill-color2-row" style="display:none;"><span class="cl">Color 2</span><div class="cc"><button class="none-btn" id="fill2-none-btn">none</button><input type="color" id="fill-color2" value="#9F9AE8"><div class="range-wrap" id="rw-fill-alpha2"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="fill-alpha2" min="0" max="100" value="100"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="av" id="fill-alpha2-val">100%</span></div><button class="anim-btn" data-slider="fill-alpha2"></button></div>
+      </div>
+
+      <div class="tb-sec">
+        <div class="tb-sec-label">Stroke</div>
+        <div class="param-row"><span class="pl">Width</span><div class="range-wrap" id="rw-stroke-w"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="stroke-w" min="0" max="20" value="2"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="stroke-w-val">2</span><button class="anim-btn" data-slider="stroke-w"></button></div>
+        <div class="color-row"><span class="cl">Color</span><div class="cc"><button class="none-btn" id="stroke-none-btn">none</button><input type="color" id="stroke-color" value="#f2f0ea"><div class="range-wrap" id="rw-stroke-alpha"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="stroke-alpha" min="0" max="100" value="100"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="av" id="stroke-alpha-val">100%</span></div><button class="anim-btn" data-slider="stroke-alpha"></button></div>
+        <div class="param-row" style="margin-top:2px;"><span class="pl">Style</span><select id="stroke-style"><option value="solid">Solid</option><option value="dotted">Dotted</option><option value="dashed">Dashed</option></select></div>
+        <div id="dash-params" class="param-row" style="display:none;"><span class="pl">Dash / gap</span><input type="number" id="dash-len" value="8" min="1" max="80"><span style="font-size:10px;color:var(--txt3);flex:0 0 8px;text-align:center;">/</span><input type="number" id="dash-gap" value="4" min="1" max="80"></div>
+      </div>
+
+      <div class="tb-sec">
+        <div class="tb-sec-label">Repeat mode</div>
+        <div class="chip-row" id="repeat-chips" style="margin-bottom:10px;">
+          <div class="chip active" data-repeat="circular">Circular</div>
+          <div class="chip" data-repeat="linear">Linear</div>
+          <div class="chip" data-repeat="curve">Curve</div>
+          <div class="chip" data-repeat="fill">Fill</div>
+          <div class="chip" data-repeat="tile">Tile</div>
+        </div>
+        <div id="params-circular" class="mode-params visible">
+          <div class="param-row"><span class="pl">Copies</span><div class="range-wrap" id="rw-circ-n"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="circ-n" min="2" max="120" value="3"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="circ-n-val">3</span><button class="anim-btn" data-slider="circ-n"></button></div>
+          <div class="param-row"><span class="pl">Radius</span><div class="range-wrap" id="rw-circ-r"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="circ-r" min="10" max="1000" value="58"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="circ-r-val">58</span><button class="anim-btn" data-slider="circ-r"></button></div>
+          <div class="param-row"><span class="pl">Offset °</span><div class="range-wrap" id="rw-circ-offset"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="circ-offset" min="0" max="360" value="0"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="circ-offset-val">0°</span><button class="anim-btn" data-slider="circ-offset"></button></div>
+        </div>
+        <div id="params-linear" class="mode-params">
+          <div class="param-row"><span class="pl">Copies</span><div class="range-wrap" id="rw-lin-n"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="lin-n" min="1" max="120" value="7"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="lin-n-val">7</span><button class="anim-btn" data-slider="lin-n"></button></div>
+          <div class="param-row"><span class="pl">Spacing</span><div class="range-wrap" id="rw-lin-spacing"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="lin-spacing" min="-300" max="600" value="90"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="lin-spacing-val">90</span><button class="anim-btn" data-slider="lin-spacing"></button></div>
+          <div class="param-row"><span class="pl">Direction</span><div class="range-wrap" id="rw-lin-angle"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="lin-angle" min="0" max="360" value="0"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="lin-angle-val">0°</span><button class="anim-btn" data-slider="lin-angle"></button></div>
+        </div>
+        <div id="params-curve" class="mode-params">
+          <div class="param-row"><span class="pl">Copies</span><div class="range-wrap" id="rw-crv-n"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="crv-n" min="2" max="120" value="12"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="crv-n-val">12</span><button class="anim-btn" data-slider="crv-n"></button></div>
+          <div class="param-row"><span class="pl">Length</span><div class="range-wrap" id="rw-crv-length"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="crv-length" min="50" max="1200" value="300"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="crv-length-val">300</span><button class="anim-btn" data-slider="crv-length"></button></div>
+          <div class="param-row"><span class="pl">Direction</span><div class="range-wrap" id="rw-crv-angle"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="crv-angle" min="0" max="360" value="0"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="crv-angle-val">0°</span><button class="anim-btn" data-slider="crv-angle"></button></div>
+          <div class="param-row"><span class="pl">Amplitude</span><div class="range-wrap" id="rw-crv-amp"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="crv-amp" min="0" max="600" value="120"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="crv-amp-val">120</span><button class="anim-btn" data-slider="crv-amp"></button></div>
+          <div class="param-row"><span class="pl">Waves</span><div class="range-wrap" id="rw-crv-waves"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="crv-waves" min="1" max="4" value="2" step="1"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="crv-waves-val">2</span><button class="anim-btn" data-slider="crv-waves"></button></div>
+        </div>
+        <div id="params-fill" class="mode-params">
+          <div class="param-row"><span class="pl">Dist X</span><div class="range-wrap" id="rw-fill-dx"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="fill-dx" min="-300" max="600" value="90"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="fill-dx-val">90</span><button class="anim-btn" data-slider="fill-dx"></button></div>
+          <div class="param-row"><span class="pl">Dist Y</span><div class="range-wrap" id="rw-fill-dy"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="fill-dy" min="-300" max="600" value="90"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="fill-dy-val">90</span><button class="anim-btn" data-slider="fill-dy"></button></div>
+          <div class="toggle-row"><label for="brick-toggle">Brick offset</label><input type="checkbox" id="brick-toggle"></div>
+        </div>
+        <div id="params-tile" class="mode-params">
+          <div class="param-row"><span class="pl">Distance</span><div class="range-wrap" id="rw-tile-dist"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="tile-dist" min="0" max="80" value="0"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="tile-dist-val">0</span><button class="anim-btn" data-slider="tile-dist"></button></div>
+          <div class="param-row"><span class="pl">Orientation</span><div class="range-wrap" id="rw-tile-orient"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="tile-orient" min="0" max="360" value="0"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="tile-orient-val">0°</span><button class="anim-btn" data-slider="tile-orient"></button></div>
+        </div>
+      </div>
+
+      <div class="tb-sec">
+        <div class="tb-sec-label">Canvas</div>
+        <div class="chip-row" id="bg-type-chips" style="margin-bottom:8px;">
+          <div class="chip active" data-bg="solid">Solid</div><div class="chip" data-bg="linear">Linear</div><div class="chip" data-bg="radial">Radial</div>
+        </div>
+        <div class="color-row"><span class="cl">Color 1</span><div class="cc"><button class="none-btn" id="bg-none-btn">none</button><input type="color" id="bg-color" value="#1a1a18"><div class="range-wrap" id="rw-bg-alpha"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="bg-alpha" min="0" max="100" value="100"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="av" id="bg-alpha-val">100%</span></div><button class="anim-btn" data-slider="bg-alpha"></button></div>
+        <div class="color-row" id="bg-color2-row" style="display:none;"><span class="cl">Color 2</span><div class="cc"><button class="none-btn" id="bg2-none-btn">none</button><input type="color" id="bg-color2" value="#534AB7"><div class="range-wrap" id="rw-bg-alpha2"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="bg-alpha2" min="0" max="100" value="100"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="av" id="bg-alpha2-val">100%</span></div><button class="anim-btn" data-slider="bg-alpha2"></button></div>
+        <div class="param-row" id="bg-angle-row" style="display:none;margin-top:4px;"><span class="pl">Angle</span><div class="range-wrap" id="rw-bg-angle"><div class="track-bg"></div><div class="track-active"></div><input type="range" class="main-sl" id="bg-angle" min="0" max="360" value="135"><div class="thumb main-thumb"></div><div class="thumb range-min-thumb"></div><div class="thumb range-max-thumb"></div></div><span class="pv" id="bg-angle-val">135°</span><button class="anim-btn" data-slider="bg-angle"></button></div>
+      </div>
+
+      <div class="tb-sec" id="about-sec">
+        <div class="tb-sec-label">Tapestry — Pattern Generator</div>
+        <p class="about-intro">A geometric pattern generator for the web. Pick a shape, animate any parameter, and export as SVG, PNG or HTML.</p>
+        <span class="how-link" id="how-to-link">How to use this ↗</span>
+      </div>
+    </div>
+
+    <!-- FIXED BOTTOM CONTROLS (Floating with a shadow) -->
+    <div id="bottom-bar-wrap">
+      <div id="bottom-bar">
+        <div class="bar-sec">
+          <div class="bar-label">History</div>
+          <div id="history-log" style="display:flex;flex-direction:column;gap:1px;margin-bottom:6px;"></div>
+          <div class="bar-row">
+            <button class="bar-btn" id="btn-undo" disabled>↩ Undo</button>
+            <button class="bar-btn" id="btn-redo" disabled>↪ Redo</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="bottom-bar-main">
+        <div class="bar-sec">
+          <div class="bar-label">Canvas size</div>
+          <div class="bar-2col">
+            <select class="bar-sel" id="ratio-preset"><option value="1:1">1 : 1</option><option value="4:3">4 : 3</option><option value="16:9">16 : 9</option></select>
+            <select class="bar-sel" id="canvas-preset"></select>
+          </div>
+          <div class="param-row" id="custom-size" style="display:none;margin-bottom:6px;">
+            <span class="pl">W / H</span>
+            <input type="number" id="canvas-w" value="800" min="100" max="3000">
+            <input type="number" id="canvas-h" value="800" min="100" max="3000">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+            <div><p class="bar-col-label">Multiplier</p><select class="bar-sel" id="res-mult"><option value="1">1× native</option><option value="2">2× retina</option><option value="4">4× print</option></select></div>
+            <div><p class="bar-col-label">Anim speed</p><select class="bar-sel" id="anim-speed"><option value="0.3">× 0.3</option><option value="0.5">× 0.5</option><option value="0.7">× 0.7</option><option value="1" selected>× 1</option><option value="2">× 2</option><option value="3">× 3</option><option value="5">× 5</option><option value="8">× 8</option><option value="10">× 10</option></select></div>
+            <div><p class="bar-col-label">Framerate</p><select class="bar-sel" id="anim-fps"><option value="0.5">0.5 fps</option><option value="1">1 fps</option><option value="3">3 fps</option><option value="6">6 fps</option><option value="0" selected>Full fps</option></select></div>
+          </div>
+        </div>
+        <div class="bar-sec">
+          <div class="bar-row">
+            <button class="bar-btn" id="btn-html">↓ HTML / JS</button>
+            <button class="bar-btn" id="btn-svg">↓ SVG</button>
+            <button class="bar-btn" id="btn-png">↓ PNG</button>
+          </div>
+          <div class="bar-row">
+            <button class="bar-btn" id="btn-open"><span class="btn-icon">📂</span>Open</button>
+            <button class="bar-btn" id="btn-save"><span class="btn-icon">💾</span>Save</button>
+            <button class="bar-btn danger" id="btn-reset"><span class="btn-icon">↺</span>Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- WELCOME MODAL -->
+<div class="overlay open" id="welcome-overlay">
+  <div class="modal-box">
+    <h2 style="font-size:15px;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:6px;">Tapestry</h2>
+    <p style="font-size:12px;color:var(--txt2);line-height:1.65;margin-bottom:16px;">Welcome to Tapestry, a geometric pattern engine. Choose a shape, define how it replicates, and bring it to life with our visual smoothing animation system.</p>
+    <ul class="help-list" style="margin-bottom:18px;">
+      <li><strong>Primitive</strong> — The DNA of your pattern. Choose from circles, lines, polygons, or sine waves.</li>
+      <li><strong>Shape</strong> — The physical attributes. Tweak size, rotation, and distortion. Use <em>Incremental Changes</em> to apply deltas to each subsequent copy.</li>
+      <li><strong>Styling</strong> — The skin. Support for solid colors, linear/radial gradients, and dashed stroke patterns with alpha channel control.</li>
+      <li><strong>Repeat</strong> — The algorithm. Circular rings, Linear axes, Bézier Curves, or Grid fills. <em>Tile mode</em> offers snug tessellation.</li>
+      <li><strong>Animation</strong> — Click ▶ to animate any slider. Visual smoothing ensures a 60fps render even with discrete logical steps.</li>
+      <li><strong>Export</strong> — High-res PNG, Vector SVG, Animated HTML, or <code>.tapestry</code> project files.</li>
+    </ul>
+    <button class="modal-btn confirm" id="welcome-close" style="width:100%;padding:9px 0;font-size:12px;">Start creating →</button>
+  </div>
+</div>
+
+<!-- HELP MODAL -->
+<div class="overlay" id="how-overlay">
+  <div class="modal-box">
+    <h2>Engine Documentation</h2>
+    <ul class="help-list">
+      <li><strong>Animation Handles</strong> — When a slider is animating, two small square handles appear. Drag them to define the active range of the loop/bounce.</li>
+      <li><strong>Smooth vs Discrete</strong> — The canvas always renders at full framerate (Visual Smoothing), but the sliders move in discrete steps to keep the logic clean.</li>
+      <li><strong>Precision Tweak</strong> — Hover over any slider and use your mouse wheel for fine-grained control.</li>
+      <li><strong>Reset Shortcut</strong> — Double-click any slider to immediately return it to its default state.</li>
+      <li><strong>Project Portability</strong> — <code>.tapestry</code> files are JSON-based and contain the full state, including animation ranges and speeds.</li>
+    </ul>
+    <button class="help-close" id="how-close">Return to Dashboard</button>
+  </div>
+</div>
+
+<!-- RESET MODAL -->
+<div class="overlay" id="reset-overlay">
+  <div class="modal-box" style="max-height:none;">
+    <h2>Reset pattern</h2>
+    <p>This will clear the current pattern and restore all defaults.</p>
+    <div class="modal-btns">
+      <button class="modal-btn" id="reset-cancel">Cancel</button>
+      <button class="modal-btn confirm" id="reset-confirm">Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- HIDDEN INPUTS -->
+<input type="file" id="file-input" accept=".tapestry">
+
+<!-- THE BRAINS -->
+<script type="module" src="app.js"></script>
+</body>
+</html>
